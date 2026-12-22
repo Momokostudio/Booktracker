@@ -16,7 +16,7 @@ open.onerror=()=>say('De opslag kan niet worden geopend. Gebruik Safari zonder p
 const box=(title,html,c='')=>`<section class="box ${c}"><h2>${title}</h2><div class="in">${html}</div></section>`;
 const cover=b=>b.c?`<img class="cov" alt="" src="${esc(b.c)}">`:`<span class="cov">${esc(b.t)}</span>`;
 const when=b=>b.y?`Gelezen: ${b.m?M[b.m-1]+' ':''}${b.y}`:'Nog te lezen';
-const cards=l=>`<div class="grid">${l.map(b=>`<button class="card" data-id="${b.id}">${cover(b)}<b>${esc(b.t)}</b><small>${esc(b.a)}</small>${stars(b.s)}<small>${when(b)}</small></button>`).join('')}</div>`;
+const cards=l=>`<div class="grid">${l.map(b=>`<button class="card" data-id="${b.id}">${cover(b)}<b>${esc(b.t)}</b><small>${esc(b.a)}</small>${stars(b.s)}<small>${when(b)}</small>${tab=='Challenge'?`<small>${FORM[b.v]||'Vorm onbekend'}</small>`:''}</button>`).join('')}</div>`;
 const thumbs=l=>`<div class="thumbs">${l.map(b=>`<button data-id="${b.id}" title="${esc(b.t)}" aria-label="${esc(b.t)}">${b.c?`<img alt="" src="${esc(b.c)}">`:esc(b.t.slice(0,1))}</button>`).join('')}</div>`;
 function render(){
  const B=data.books,read=B.filter(b=>b.y),own=B.filter(b=>b.k),inY=read.filter(b=>b.y==year),g=data.goals[year]||0,n=inY.length;
@@ -43,7 +43,7 @@ function render(){
   h=`<div class="row">${pick}<b>${n} gelezen, ${g?Math.max(0,g-n)+' te gaan':'stel een doel in op het dashboard'}</b></div>${formBox(inY,`Gelezen als in ${year}`)}${cards(added(inY).sort((a,b)=>b.m-a.m))}`;
  }else if(tab=='Bibliotheek'){
   const l=arrange(B);
-  h=`${formBox(read,'Gelezen als (alle jaren)')}${controls()}${box(`${l.length} boeken`,`<table><tr><th>Cover<th>Titel<th>Auteur<th>Gelezen<th>Sterren<th>In kast<th>Betaald</tr>${l.map(b=>`<tr data-id="${b.id}"><td>${thumbs([b])}<td>${esc(b.t)}<td>${esc(b.a)}<td>${b.y||''}<td>${stars(b.s)}<td>${b.k?'✓':''}<td>${b.k?eur(b.p):''}`).join('')}</table>`,'r')}`;
+  h=`${formBox(read,'Gelezen als (alle jaren)')}${controls()}${box(`${l.length} boeken`,`<table><tr><th>Cover<th>Titel<th>Auteur<th>Gelezen<th>Als<th>Sterren<th>In kast<th>Betaald</tr>${l.map(b=>`<tr data-id="${b.id}"><td>${thumbs([b])}<td>${esc(b.t)}<td>${esc(b.a)}<td>${b.y||''}<td>${FORM[b.v]||''}<td>${stars(b.s)}<td>${b.k?'✓':''}<td>${b.k?eur(b.p):''}`).join('')}</table>`,'r')}`;
  }else h=box('Back-up',`<p>Je boeken staan alleen op dit apparaat. Bewaar regelmatig een back-up in iCloud.</p><button data-act="backup">Back-up opslaan</button><p><label>Back-up terugzetten <input type="file" id="restore" accept=".json"></label>`)+box('CSV importeren',`<p>Kolommen: <code>titel;auteur;jaar;maand;sterren;prijs;kast;vorm</code></p><p>Vorm: fysiek, ereader of audio.</p><input type="file" id="csv" accept=".csv">`,'r');
  $('#view').innerHTML=h;
 }
@@ -142,3 +142,13 @@ function formBox(l,title){
  if(none)items.push(['Onbekend',none]);
  return box(title,`<div style="display:flex;justify-content:space-around;gap:6px">${items.map(([v,c])=>`<div><b style="font-size:22px">${c}</b><br>${v}</div>`).join('')}</div>`,'r');
 }
+document.head.insertAdjacentHTML('beforeend',`<style>
+.cols>div:first-child{grid-template-columns:repeat(6,minmax(0,1fr));gap:0 10px}
+.cols>div:first-child>.box:nth-child(1){grid-column:span 2;order:1}
+.cols>div:first-child>.box:nth-child(4){grid-column:span 2;order:2}
+.cols>div:first-child>.box:nth-child(3){grid-column:span 2;order:3}
+.cols>div:first-child>.box:nth-child(2){grid-column:span 3;order:4}
+.cols>div:first-child>.box:nth-child(5){grid-column:span 3;order:5}
+.cols .goal{flex-wrap:wrap}
+@media(max-width:560px){.cols>div:first-child>.box:nth-child(n){grid-column:1/-1}}
+</style>`);
