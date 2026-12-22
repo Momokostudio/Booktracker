@@ -1,0 +1,96 @@
+const $=s=>document.querySelector(s),M='jan feb mrt apr mei jun jul aug sep okt nov dec'.split(' ');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const eur=n=>new Intl.NumberFormat('nl-NL',{style:'currency',currency:'EUR'}).format(n||0);
+const num=v=>{const n=parseFloat(String(v??'').replace(/[€\s]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));return isNaN(n)?0:n};
+const nl=v=>String(v).replace('.',','),stars=s=>s?`<span class="st">★ ${nl(s)}</span>`:'';
+const avg=l=>{const r=l.filter(b=>b.s);return r.length?nl((r.reduce((x,b)=>x+b.s,0)/r.length).toFixed(2)):'–'};
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+let data={books:[],goals:{}},db,tab='Dashboard',year=new Date().getFullYear(),q='';
+const say=t=>$('#msg').textContent=t;
+const store=m=>db.transaction('d',m).objectStore('d');
+function save(){return new Promise((ok,no)=>{const t=db.transaction('d','readwrite');t.objectStore('d').put(data,'data');t.oncomplete=ok;t.onabort=no}).then(()=>say(''),()=>say('Opslaan is niet gelukt. Maak een back-up en controleer de opslagruimte.'))}
+const open=indexedDB.open('boeken',1);
+open.onupgradeneeded=()=>open.result.createObjectStore('d');
+open.onsuccess=()=>{db=open.result;store('readonly').get('data').onsuccess=e=>{data=e.target.result||data;render()};navigator.storage?.persist?.()};
+open.onerror=()=>say('De opslag kan niet worden geopend. Gebruik Safari zonder privémodus.');
+const box=(title,html,c='')=>`<section class="box ${c}"><h2>${title}</h2><div class="in">${html}</div></section>`;
+const cover=b=>b.c?`<img class="cov" alt="" src="${esc(b.c)}">`:`<span class="cov">${esc(b.t)}</span>`;
+const cards=l=>`<div class="grid">${l.map(b=>`<button class="card" data-id="${b.id}"><b>${esc(b.t)}</b><small>${esc(b.a)}</small>${cover(b)}${stars(b.s)}</button>`).join('')}</div>`;
+const shelf=l=>`<div class="shelf">${l.map(b=>`<button class="spine" data-id="${b.id}">${esc(b.t)}</button>`).join('')||'Nog leeg.'}</div>`;
+function render(){
+ const B=data.books,read=B.filter(b=>b.y),own=B.filter(b=>b.k),inY=read.filter(b=>b.y==year),g=data.goals[year]||0,n=inY.length;
+ const ys=[...new Set([new Date().getFullYear(),year,...read.map(b=>b.y)])].sort((a,b)=>b-a);
+ const pick=`<select id="yr" aria-label="Jaar">${ys.map(y=>`<option ${y==year?'selected':''}>${y}</option>`).join('')}</select>`;
+ $('#tabs').innerHTML=['Dashboard','Challenge','Bibliotheek','Gegevens'].map(t=>`<button data-tab="${t}" class="${t==tab?'on':''}">${t}</button>`).join('')+'<button data-id="">+ Boek</button>';
+ const pct=g?Math.min(100,Math.round(n/g*100)):0;
+ const donut=`<div class="donut" style="background:conic-gradient(var(--rose) ${pct}%,#eee 0)"><b>${pct}%</b></div>`;
+ let h='';
+ if(tab=='Dashboard'){
+  const rc=[5,4,3,2,1].map(s=>[s,inY.filter(b=>b.s&&Math.floor(b.s)==s).length]),mx=Math.max(1,...rc.map(x=>x[1]));
+  const months=[...M,'?'].map((m,i)=>[m,inY.filter(b=>(b.m||13)==i+1)]),mm=Math.max(1,...months.map(x=>x[1].length));
+  const dear=[...own].sort((a,b)=>b.p-a.p)[0];
+  h=`<div class="row">${pick}</div><div class="cols"><div>${box('Leesdoel',donut+`<p>${n} van ${g||'?'} boeken</p><label>Doel <input id="goal" type="number" min="0" value="${g||''}" style="width:90px"></label>`,'r')}
+  ${box('Totalen',`Gelezen in totaal: <b>${read.length}</b><br>Gemiddeld in ${year}: <b>${avg(inY)}</b> ★`)}
+  ${box('Sterren',`<div class="bars">${rc.map(([s,c])=>`<div>${c}<i style="height:${c/mx*90}px"></i><span class="st">${s}★</span></div>`).join('')}</div>`,'r')}
+  ${box('Waarde boekenkast',`<b>${eur(own.reduce((x,b)=>x+b.p,0))}</b> (${own.length} boeken)${dear?`<br>Duurste: ${esc(dear.t)}`:''}`)}</div>
+  <div>${box(`Lezen in ${year}`,`<table><tr><th>Maand<th>Aantal<th>Sterren<th>Boek van de maand<th style="width:25%"></tr>${months.filter((x,i)=>i<12||x[1].length).map(([m,l])=>`<tr><td>${m}<td>${l.length}<td>${avg(l)}<td>${esc([...l].sort((a,b)=>b.s-a.s)[0]?.t)}<td><div class="bar" style="width:${l.length/mm*100}%;${l.length?'':'display:none'}"></div>`).join('')}</table>`)}
+  ${box('Mijn boekenplank',shelf(own),'r')}</div></div>`;
+ }else if(tab=='Challenge'){
+  h=`<div class="row">${pick}<b>${n} gelezen, ${g?Math.max(0,g-n)+' te gaan':'stel een doel in op het dashboard'}</b></div>${cards([...inY].sort((a,b)=>a.m-b.m))}`;
+ }else if(tab=='Bibliotheek'){
+  const l=B.filter(b=>(b.t+' '+b.a).toLowerCase().includes(q)).sort((a,b)=>String(a.a).localeCompare(b.a));
+  h=`<div class="row"><input id="q" type="search" placeholder="Zoek titel of auteur" value="${esc(q)}"></div>${box(`${l.length} boeken`,`<table><tr><th>Titel<th>Auteur<th>Gelezen<th>Sterren<th>In kast<th>Betaald</tr>${l.map(b=>`<tr data-id="${b.id}"><td>${esc(b.t)}<td>${esc(b.a)}<td>${b.y||''}<td>${stars(b.s)}<td>${b.k?'✓':''}<td>${b.k?eur(b.p):''}`).join('')}</table>`,'r')}`;
+ }else h=box('Back-up',`<p>Je boeken staan alleen op dit apparaat. Bewaar regelmatig een back-up in iCloud.</p><button data-act="backup">Back-up opslaan</button><p><label>Back-up terugzetten <input type="file" id="restore" accept=".json"></label>`)+box('CSV importeren',`<p>Kolommen: <code>titel;auteur;jaar;maand;sterren;prijs;kast</code></p><input type="file" id="csv" accept=".csv">`,'r');
+ $('#view').innerHTML=h;
+}
+const shrink=f=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=300;c.height=300*i.height/i.width;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.8))};i.onerror=no;i.src=URL.createObjectURL(f)});
+function edit(id){
+ const b=data.books.find(x=>x.id==id)||{},now=new Date();
+ const f=(n,l,v,x='')=>`<label>${l}<input name="${n}" value="${esc(v)}" ${x}></label>`;
+ $('#dlg').innerHTML=`<form>${f('t','Titel',b.t,'required')}${f('a','Auteur',b.a)}${f('y','Gelezen in jaar (leeg = niet gelezen)',id?b.y||'':year,'type="number"')}
+ <label>Maand<select name="m"><option value="0">onbekend</option>${M.map((m,i)=>`<option value="${i+1}" ${(id?b.m:now.getMonth()+1)==i+1?'selected':''}>${m}</option>`).join('')}</select></label>
+ <label>Sterren<select name="s"><option value="0">geen</option>${Array.from({length:17},(_,i)=>1+i/4).map(v=>`<option value="${v}" ${b.s==v?'selected':''}>${nl(v)}</option>`).join('')}</select></label>
+ <label><input type="checkbox" name="k" ${b.k?'checked':''}> In mijn boekenkast</label>${f('p','Betaald (€)',b.p?nl(b.p):'','inputmode="decimal"')}<label>Cover<input type="file" name="f" accept="image/*"></label>
+ <div class="row"><button class="on">Opslaan</button><button type="button" data-act="close">Annuleren</button>${id?'<button type="button" id="del">Verwijderen</button>':''}</div></form>`;
+ const form=$('#dlg form'),d=form.elements;
+ form.onsubmit=async e=>{e.preventDefault();let c=b.c||'';
+  if(d.f.files[0])try{c=await shrink(d.f.files[0])}catch{say('Deze afbeelding kan niet worden gelezen.')}
+  const nb={id:id||newId(),t:d.t.value.trim(),a:d.a.value.trim(),y:+d.y.value||0,m:+d.m.value,s:+d.s.value,k:d.k.checked,p:num(d.p.value),c};
+  data.books=[...data.books.filter(x=>x.id!=nb.id),nb];$('#dlg').close();render();save()};
+ if(id)$('#del').onclick=e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Tik nogmaals';return}data.books=data.books.filter(x=>x.id!=id);$('#dlg').close();render();save()};
+ $('#dlg').showModal();
+}
+function parse(text){
+ text=text.replace(/^\uFEFF/,'');const first=text.split('\n')[0],sep=first.split(';').length>first.split(',').length?';':',';
+ const rows=[[]];let cur='',inq=false;
+ for(let i=0;i<text.length;i++){const c=text[i];
+  if(inq){if(c=='"'){if(text[i+1]=='"'){cur+='"';i++}else inq=false}else cur+=c}
+  else if(c=='"')inq=true;else if(c==sep){rows.at(-1).push(cur);cur=''}
+  else if(c=='\n'){rows.at(-1).push(cur);cur='';rows.push([])}else if(c!='\r')cur+=c}
+ rows.at(-1).push(cur);return rows;
+}
+async function importCsv(file){
+ const buf=await file.arrayBuffer();let text;
+ try{text=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch{text=new TextDecoder('windows-1252').decode(buf)}
+ const [head,...rows]=parse(text),H=head.map(x=>x.trim().toLowerCase());
+ if(!H.includes('titel'))return say('Geen kolom “titel” gevonden.');
+ let n=0;
+ for(const r of rows){const g=k=>(r[H.indexOf(k)]||'').trim();if(!g('titel'))continue;const m=g('maand').toLowerCase();
+  data.books.push({id:newId(),t:g('titel'),a:g('auteur'),y:parseInt(g('jaar'))||0,m:parseInt(m)||M.indexOf(m.replace('maart','mrt').slice(0,3))+1,s:Math.min(5,Math.round(num(g('sterren'))*4)/4),k:/^(ja|j|x|1|true)$/i.test(g('kast'))||!!g('prijs'),p:num(g('prijs')),c:''});n++}
+ await save();say(`${n} boeken geïmporteerd.`);
+}
+async function backup(){
+ const file=new File([JSON.stringify(data)],'boeken-backup.json',{type:'application/json'});
+ if(navigator.canShare?.({files:[file]}))return navigator.share({files:[file]}).catch(()=>{});
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();
+}
+document.onclick=e=>{const el=e.target.closest('[data-tab],[data-id],[data-act]');if(!el||!db)return;const d=el.dataset;
+ if(d.tab){tab=d.tab;q='';say('');render()}else if(d.act=='backup')backup();else if(d.act=='close')$('#dlg').close();else edit(d.id)};
+document.onchange=async e=>{const t=e.target;
+ if(t.id=='yr'){year=+t.value;render()}
+ if(t.id=='goal'){data.goals[year]=+t.value;render();save()}
+ if(t.id=='csv'&&t.files[0])importCsv(t.files[0]);
+ if(t.id=='restore'&&t.files[0])try{const d=JSON.parse(await t.files[0].text());if(!Array.isArray(d.books))throw 0;
+  const have=new Set(data.books.map(b=>b.id));data.books.push(...d.books.filter(b=>!have.has(b.id)));data.goals={...data.goals,...d.goals};await save();say('Back-up teruggezet.')}catch{say('Dit is geen geldige back-up.')}};
+document.oninput=e=>{if(e.target.id=='q'){q=e.target.value.toLowerCase();render();const i=$('#q');i.focus();i.setSelectionRange(q.length,q.length)}};
+navigator.serviceWorker?.register('sw.js');
