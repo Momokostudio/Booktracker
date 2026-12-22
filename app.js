@@ -22,7 +22,7 @@ function render(){
  const B=data.books,read=B.filter(b=>b.y),own=B.filter(b=>b.k),inY=read.filter(b=>b.y==year),g=data.goals[year]||0,n=inY.length;
  const ys=[...new Set([new Date().getFullYear(),year,...read.map(b=>b.y)])].sort((a,b)=>b-a);
  const pick=`<select id="yr" aria-label="Jaar">${ys.map(y=>`<option ${y==year?'selected':''}>${y}</option>`).join('')}</select>`;
- $('#tabs').innerHTML=['Dashboard','Gelezen','Boekenkast','Challenge','Bibliotheek','Gegevens'].map(t=>`<button data-tab="${t}" class="${t==tab?'on':''}">${t}</button>`).join('')+'<button data-id="">+ Boek</button>';
+ $('#tabs').innerHTML=['Dashboard','Boekenkast','Challenge','Bibliotheek','Gegevens'].map(t=>`<button data-tab="${t}" class="${t==tab?'on':''}">${t}</button>`).join('')+'<button data-id="">+ Boek</button>';
  const pct=g?Math.min(100,Math.round(n/g*100)):0;
  const donut=`<div class="donut" style="background:conic-gradient(var(--rose) ${pct}%,#eee 0)"><b>${pct}%</b></div>`;
  let h='';
@@ -34,10 +34,7 @@ function render(){
   ${box('Totalen',`Gelezen in totaal: <b>${read.length}</b><br>Gemiddeld in ${year}: <b>${avg(inY)}</b> ★`)}
   ${box('Sterren',`<div class="bars">${rc.map(([s,c])=>`<div>${c}<i style="height:${c/mx*90}px"></i><span class="st">${s}★</span></div>`).join('')}</div>`,'r')}
   ${box('Waarde boekenkast',`<b>${eur(own.reduce((x,b)=>x+b.p,0))}</b> (${own.length} boeken)${dear?`<br>Duurste: ${esc(dear.t)}`:''}`)}</div>
-  <div>${box(`Lezen in ${year}`,`<table><tr><th>Maand<th>Aantal<th>Sterren<th style="width:45%">Boeken</tr>${months.filter((x,i)=>i<12||x[1].length).map(([m,l])=>`<tr><td>${m}<td>${l.length}<td>${avg(l)}<td>${thumbs(l)}`).join('')}</table>`)}
-  ${box('Per jaar',ys.map(y=>{const l=read.filter(b=>b.y==y);return `<p><b>${y}</b>: ${l.length} boeken</p>${thumbs(l)}`}).join(''),'r')}</div></div>`;
- }else if(tab=='Gelezen'){
-  h=`<div class="row">${pick}<b>${n} gelezen in ${year}, ${read.length} in totaal</b></div>${cards([...inY].sort((a,b)=>b.m-a.m))}`;
+  <div>${box(`Lezen in ${year}`,`<table><tr><th>Maand<th>Aantal<th>Sterren<th style="width:45%">Boeken</tr>${months.filter((x,i)=>i<12||x[1].length).map(([m,l])=>`<tr><td>${m}<td>${l.length}<td>${avg(l)}<td>${thumbs(l)}`).join('')}</table>`)}</div></div>`;
  }else if(tab=='Boekenkast'){
   const done=own.filter(b=>b.y).length;
   h=`<div class="kpis">${box('Boeken in kast',own.length)}${box('Gelezen',done,'r')}${box('Nog te lezen',own.length-done)}${box('Waarde',eur(own.reduce((x,b)=>x+b.p,0)),'r')}</div>${cards([...own].sort((a,b)=>String(a.a).localeCompare(b.a)))}`;
@@ -100,3 +97,11 @@ document.onchange=async e=>{const t=e.target;
   const have=new Set(data.books.map(b=>b.id));data.books.push(...d.books.filter(b=>!have.has(b.id)));data.goals={...data.goals,...d.goals};await save();say('Back-up teruggezet.')}catch{say('Dit is geen geldige back-up.')}};
 document.oninput=e=>{if(e.target.id=='q'){q=e.target.value.toLowerCase();render();const i=$('#q');i.focus();i.setSelectionRange(q.length,q.length)}};
 navigator.serviceWorker?.register('sw.js');
+document.head.insertAdjacentHTML('beforeend',`<style>
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0 0}
+.kpis h2{letter-spacing:0;font-size:11px;padding:5px 2px;min-height:40px;display:grid;place-items:center}
+.kpis .in{padding:10px 2px;font-size:clamp(14px,3.5vw,26px);font-weight:700}
+.thumbs{display:flex;flex-wrap:wrap;gap:4px}
+.thumbs button{width:64px;height:96px;padding:0;overflow:hidden;flex:none}
+.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+</style>`);
