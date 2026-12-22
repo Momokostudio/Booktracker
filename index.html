@@ -25,4 +25,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px
 .cov{width:100%;aspect-ratio:2/3;object-fit:cover;background:#fff;display:grid;place-items:center}
 .st{color:#c99a1c}dialog{border:1px solid var(--line);background:var(--bg);width:min(420px,94vw)}
 dialog label{display:block;margin-bottom:6px}dialog input:not([type=checkbox]),dialog select{display:block;width:100%}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}.kpis .in{font-size:26px;font-weight:700}
+@media(max-width:700px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.thumbs{display:flex;flex-wrap:wrap;gap:4px}.thumbs button{width:32px;height:48px;padding:0;overflow:hidden;background:var(--rl)}.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
 </style></head><body><main><h1>Mijn leesdashboard</h1><div class="row" id="tabs"></div><p id="msg" role="status"></p><div id="view"></div></main><dialog id="dlg"></dialog><script src="app.js"></script></body></html>

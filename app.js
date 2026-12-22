@@ -15,26 +15,32 @@ open.onsuccess=()=>{db=open.result;store('readonly').get('data').onsuccess=e=>{d
 open.onerror=()=>say('De opslag kan niet worden geopend. Gebruik Safari zonder privémodus.');
 const box=(title,html,c='')=>`<section class="box ${c}"><h2>${title}</h2><div class="in">${html}</div></section>`;
 const cover=b=>b.c?`<img class="cov" alt="" src="${esc(b.c)}">`:`<span class="cov">${esc(b.t)}</span>`;
-const cards=l=>`<div class="grid">${l.map(b=>`<button class="card" data-id="${b.id}"><b>${esc(b.t)}</b><small>${esc(b.a)}</small>${cover(b)}${stars(b.s)}</button>`).join('')}</div>`;
-const shelf=l=>`<div class="shelf">${l.map(b=>`<button class="spine" data-id="${b.id}">${esc(b.t)}</button>`).join('')||'Nog leeg.'}</div>`;
+const when=b=>b.y?`Gelezen: ${b.m?M[b.m-1]+' ':''}${b.y}`:'Nog te lezen';
+const cards=l=>`<div class="grid">${l.map(b=>`<button class="card" data-id="${b.id}">${cover(b)}<b>${esc(b.t)}</b><small>${esc(b.a)}</small>${stars(b.s)}<small>${when(b)}</small></button>`).join('')}</div>`;
+const thumbs=l=>`<div class="thumbs">${l.map(b=>`<button data-id="${b.id}" title="${esc(b.t)}" aria-label="${esc(b.t)}">${b.c?`<img alt="" src="${esc(b.c)}">`:esc(b.t.slice(0,1))}</button>`).join('')}</div>`;
 function render(){
  const B=data.books,read=B.filter(b=>b.y),own=B.filter(b=>b.k),inY=read.filter(b=>b.y==year),g=data.goals[year]||0,n=inY.length;
  const ys=[...new Set([new Date().getFullYear(),year,...read.map(b=>b.y)])].sort((a,b)=>b-a);
  const pick=`<select id="yr" aria-label="Jaar">${ys.map(y=>`<option ${y==year?'selected':''}>${y}</option>`).join('')}</select>`;
- $('#tabs').innerHTML=['Dashboard','Challenge','Bibliotheek','Gegevens'].map(t=>`<button data-tab="${t}" class="${t==tab?'on':''}">${t}</button>`).join('')+'<button data-id="">+ Boek</button>';
+ $('#tabs').innerHTML=['Dashboard','Gelezen','Boekenkast','Challenge','Bibliotheek','Gegevens'].map(t=>`<button data-tab="${t}" class="${t==tab?'on':''}">${t}</button>`).join('')+'<button data-id="">+ Boek</button>';
  const pct=g?Math.min(100,Math.round(n/g*100)):0;
  const donut=`<div class="donut" style="background:conic-gradient(var(--rose) ${pct}%,#eee 0)"><b>${pct}%</b></div>`;
  let h='';
  if(tab=='Dashboard'){
-  const rc=[5,4,3,2,1].map(s=>[s,inY.filter(b=>b.s&&Math.floor(b.s)==s).length]),mx=Math.max(1,...rc.map(x=>x[1]));
+  const rc=[1,2,3,4,5].map(s=>[s,inY.filter(b=>b.s&&Math.floor(b.s)==s).length]),mx=Math.max(1,...rc.map(x=>x[1]));
   const months=[...M,'?'].map((m,i)=>[m,inY.filter(b=>(b.m||13)==i+1)]),mm=Math.max(1,...months.map(x=>x[1].length));
   const dear=[...own].sort((a,b)=>b.p-a.p)[0];
   h=`<div class="row">${pick}</div><div class="cols"><div>${box('Leesdoel',donut+`<p>${n} van ${g||'?'} boeken</p><label>Doel <input id="goal" type="number" min="0" value="${g||''}" style="width:90px"></label>`,'r')}
   ${box('Totalen',`Gelezen in totaal: <b>${read.length}</b><br>Gemiddeld in ${year}: <b>${avg(inY)}</b> ★`)}
   ${box('Sterren',`<div class="bars">${rc.map(([s,c])=>`<div>${c}<i style="height:${c/mx*90}px"></i><span class="st">${s}★</span></div>`).join('')}</div>`,'r')}
   ${box('Waarde boekenkast',`<b>${eur(own.reduce((x,b)=>x+b.p,0))}</b> (${own.length} boeken)${dear?`<br>Duurste: ${esc(dear.t)}`:''}`)}</div>
-  <div>${box(`Lezen in ${year}`,`<table><tr><th>Maand<th>Aantal<th>Sterren<th>Boek van de maand<th style="width:25%"></tr>${months.filter((x,i)=>i<12||x[1].length).map(([m,l])=>`<tr><td>${m}<td>${l.length}<td>${avg(l)}<td>${esc([...l].sort((a,b)=>b.s-a.s)[0]?.t)}<td><div class="bar" style="width:${l.length/mm*100}%;${l.length?'':'display:none'}"></div>`).join('')}</table>`)}
-  ${box('Mijn boekenplank',shelf(own),'r')}</div></div>`;
+  <div>${box(`Lezen in ${year}`,`<table><tr><th>Maand<th>Aantal<th>Sterren<th style="width:45%">Boeken</tr>${months.filter((x,i)=>i<12||x[1].length).map(([m,l])=>`<tr><td>${m}<td>${l.length}<td>${avg(l)}<td>${thumbs(l)}`).join('')}</table>`)}
+  ${box('Per jaar',ys.map(y=>{const l=read.filter(b=>b.y==y);return `<p><b>${y}</b>: ${l.length} boeken</p>${thumbs(l)}`}).join(''),'r')}</div></div>`;
+ }else if(tab=='Gelezen'){
+  h=`<div class="row">${pick}<b>${n} gelezen in ${year}, ${read.length} in totaal</b></div>${cards([...inY].sort((a,b)=>b.m-a.m))}`;
+ }else if(tab=='Boekenkast'){
+  const done=own.filter(b=>b.y).length;
+  h=`<div class="kpis">${box('Boeken in kast',own.length)}${box('Gelezen',done,'r')}${box('Nog te lezen',own.length-done)}${box('Waarde',eur(own.reduce((x,b)=>x+b.p,0)),'r')}</div>${cards([...own].sort((a,b)=>String(a.a).localeCompare(b.a)))}`;
  }else if(tab=='Challenge'){
   h=`<div class="row">${pick}<b>${n} gelezen, ${g?Math.max(0,g-n)+' te gaan':'stel een doel in op het dashboard'}</b></div>${cards([...inY].sort((a,b)=>a.m-b.m))}`;
  }else if(tab=='Bibliotheek'){
