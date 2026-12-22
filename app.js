@@ -31,6 +31,7 @@ function render(){
   const months=[...M,'?'].map((m,i)=>[m,inY.filter(b=>(b.m||13)==i+1)]),mm=Math.max(1,...months.map(x=>x[1].length));
   const dear=[...own].sort((a,b)=>b.p-a.p)[0];
   h=`<div class="row">${pick}</div><div class="cols"><div>${box('Leesdoel',`<div class="goal">${donut}<div><p>${n} van ${g||'?'} boeken</p><label>Doel <input id="goal" type="number" min="0" value="${g||''}" style="width:80px"></label></div></div>`,'r')}
+  ${formBox(inY,`Gelezen als in ${year}`)}
   ${box('Totalen',`Gelezen in totaal: <b>${read.length}</b><br>Gemiddeld in ${year}: <b>${avg(inY)}</b> ★`)}
   ${box('Sterren',`<div class="bars">${rc.map(([s,c])=>`<div>${c}<i style="height:${c/mx*45}px"></i><span class="st">${s}★</span></div>`).join('')}</div>`,'r')}
   ${box('Waarde boekenkast',`<b>${eur(own.reduce((x,b)=>x+b.p,0))}</b> (${own.length} boeken)${dear?`<br>Duurste: ${esc(dear.t)}`:''}`)}</div>
@@ -39,11 +40,11 @@ function render(){
   const done=own.filter(b=>b.y).length;
   h=`<div class="kpis">${box('Boeken in kast',own.length)}${box('Gelezen',done,'r')}${box('Nog te lezen',own.length-done)}${box('Waarde',eur(own.reduce((x,b)=>x+b.p,0)),'r')}</div>${controls()+cards(arrange(own))}`;
  }else if(tab=='Challenge'){
-  h=`<div class="row">${pick}<b>${n} gelezen, ${g?Math.max(0,g-n)+' te gaan':'stel een doel in op het dashboard'}</b></div>${cards(added(inY).sort((a,b)=>b.m-a.m))}`;
+  h=`<div class="row">${pick}<b>${n} gelezen, ${g?Math.max(0,g-n)+' te gaan':'stel een doel in op het dashboard'}</b></div>${formBox(inY,`Gelezen als in ${year}`)}${cards(added(inY).sort((a,b)=>b.m-a.m))}`;
  }else if(tab=='Bibliotheek'){
   const l=arrange(B);
-  h=`${controls()}${box(`${l.length} boeken`,`<table><tr><th>Cover<th>Titel<th>Auteur<th>Gelezen<th>Sterren<th>In kast<th>Betaald</tr>${l.map(b=>`<tr data-id="${b.id}"><td>${thumbs([b])}<td>${esc(b.t)}<td>${esc(b.a)}<td>${b.y||''}<td>${stars(b.s)}<td>${b.k?'✓':''}<td>${b.k?eur(b.p):''}`).join('')}</table>`,'r')}`;
- }else h=box('Back-up',`<p>Je boeken staan alleen op dit apparaat. Bewaar regelmatig een back-up in iCloud.</p><button data-act="backup">Back-up opslaan</button><p><label>Back-up terugzetten <input type="file" id="restore" accept=".json"></label>`)+box('CSV importeren',`<p>Kolommen: <code>titel;auteur;jaar;maand;sterren;prijs;kast</code></p><input type="file" id="csv" accept=".csv">`,'r');
+  h=`${formBox(read,'Gelezen als (alle jaren)')}${controls()}${box(`${l.length} boeken`,`<table><tr><th>Cover<th>Titel<th>Auteur<th>Gelezen<th>Sterren<th>In kast<th>Betaald</tr>${l.map(b=>`<tr data-id="${b.id}"><td>${thumbs([b])}<td>${esc(b.t)}<td>${esc(b.a)}<td>${b.y||''}<td>${stars(b.s)}<td>${b.k?'✓':''}<td>${b.k?eur(b.p):''}`).join('')}</table>`,'r')}`;
+ }else h=box('Back-up',`<p>Je boeken staan alleen op dit apparaat. Bewaar regelmatig een back-up in iCloud.</p><button data-act="backup">Back-up opslaan</button><p><label>Back-up terugzetten <input type="file" id="restore" accept=".json"></label>`)+box('CSV importeren',`<p>Kolommen: <code>titel;auteur;jaar;maand;sterren;prijs;kast;vorm</code></p><p>Vorm: fysiek, ereader of audio.</p><input type="file" id="csv" accept=".csv">`,'r');
  $('#view').innerHTML=h;
 }
 const shrink=f=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=300;c.height=300*i.height/i.width;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.8))};i.onerror=no;i.src=URL.createObjectURL(f)});
@@ -53,12 +54,13 @@ function edit(id){
  $('#dlg').innerHTML=`<form>${f('t','Titel',b.t,'required')}${f('a','Auteur',b.a)}${f('y','Gelezen in jaar (leeg = niet gelezen)',id?b.y||'':year,'type="number"')}
  <label>Maand<select name="m"><option value="0">onbekend</option>${M.map((m,i)=>`<option value="${i+1}" ${(id?b.m:now.getMonth()+1)==i+1?'selected':''}>${m}</option>`).join('')}</select></label>
  <label>Sterren<select name="s"><option value="0">geen</option>${Array.from({length:17},(_,i)=>1+i/4).map(v=>`<option value="${v}" ${b.s==v?'selected':''}>${nl(v)}</option>`).join('')}</select></label>
+ <label>Gelezen als<select name="v">${['',...Object.keys(FORM)].map(k=>`<option value="${k}" ${(b.v||'')==k?'selected':''}>${FORM[k]||'onbekend'}</option>`).join('')}</select></label>
  <label><input type="checkbox" name="k" ${b.k?'checked':''}> In mijn boekenkast</label>${f('p','Betaald (€)',b.p?nl(b.p):'','inputmode="decimal"')}<label>Cover<input type="file" name="f" accept="image/*"></label>
  <div class="row"><button class="on">Opslaan</button><button type="button" data-act="close">Annuleren</button>${id?'<button type="button" id="del">Verwijderen</button>':''}</div></form>`;
  const form=$('#dlg form'),d=form.elements;
  form.onsubmit=async e=>{e.preventDefault();let c=b.c||'';
   if(d.f.files[0])try{c=await shrink(d.f.files[0])}catch{say('Deze afbeelding kan niet worden gelezen.')}
-  const nb={id:id||newId(),t:d.t.value.trim(),a:d.a.value.trim(),y:+d.y.value||0,m:+d.m.value,s:+d.s.value,k:d.k.checked,p:num(d.p.value),c};
+  const nb={id:id||newId(),t:d.t.value.trim(),a:d.a.value.trim(),y:+d.y.value||0,m:+d.m.value,s:+d.s.value,k:d.k.checked,p:num(d.p.value),c,v:d.v.value};
   data.books=[...data.books.filter(x=>x.id!=nb.id),nb];$('#dlg').close();render();save()};
  if(id)$('#del').onclick=e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Tik nogmaals';return}data.books=data.books.filter(x=>x.id!=id);$('#dlg').close();render();save()};
  $('#dlg').showModal();
@@ -79,7 +81,7 @@ async function importCsv(file){
  if(!H.includes('titel'))return say('Geen kolom “titel” gevonden.');
  let n=0;
  for(const r of rows){const g=k=>(r[H.indexOf(k)]||'').trim();if(!g('titel'))continue;const m=g('maand').toLowerCase();
-  data.books.push({id:newId(),t:g('titel'),a:g('auteur'),y:parseInt(g('jaar'))||0,m:parseInt(m)||M.indexOf(m.replace('maart','mrt').slice(0,3))+1,s:Math.min(5,Math.round(num(g('sterren'))*4)/4),k:/^(ja|j|x|1|true)$/i.test(g('kast'))||!!g('prijs'),p:num(g('prijs')),c:''});n++}
+  data.books.push({id:newId(),t:g('titel'),a:g('auteur'),y:parseInt(g('jaar'))||0,m:parseInt(m)||M.indexOf(m.replace('maart','mrt').slice(0,3))+1,s:Math.min(5,Math.round(num(g('sterren'))*4)/4),k:/^(ja|j|x|1|true)$/i.test(g('kast'))||!!g('prijs'),p:num(g('prijs')),c:'',v:form(g('vorm'))});n++}
  await save();say(`${n} boeken geïmporteerd.`);
 }
 async function backup(){
@@ -133,3 +135,10 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 tr[data-id] td{padding:2px 6px;vertical-align:middle;line-height:1.2}
 tr[data-id] .thumbs{grid-template-columns:24px}tr[data-id] .thumbs button{height:36px;padding:0}
 </style>`);
+const FORM={fysiek:'Fysiek',ereader:'E-reader',audio:'Audioboek'};
+function form(t){t=t.toLowerCase();return /audio|luister/.test(t)?'audio':/e-?reader|e-?book/.test(t)?'ereader':/fysiek|papier|paperback|hardcover/.test(t)?'fysiek':''}
+function formBox(l,title){
+ const items=Object.entries(FORM).map(([k,v])=>[v,l.filter(b=>b.v==k).length]),none=l.filter(b=>!FORM[b.v]).length;
+ if(none)items.push(['Onbekend',none]);
+ return box(title,`<div style="display:flex;justify-content:space-around;gap:6px">${items.map(([v,c])=>`<div><b style="font-size:22px">${c}</b><br>${v}</div>`).join('')}</div>`,'r');
+}
