@@ -30,9 +30,9 @@ function render(){
   const rc=[1,2,3,4,5].map(s=>[s,inY.filter(b=>b.s&&Math.floor(b.s)==s).length]),mx=Math.max(1,...rc.map(x=>x[1]));
   const months=[...M,'?'].map((m,i)=>[m,inY.filter(b=>(b.m||13)==i+1)]),mm=Math.max(1,...months.map(x=>x[1].length));
   const dear=[...own].sort((a,b)=>b.p-a.p)[0];
-  h=`<div class="row">${pick}</div><div class="cols"><div>${box('Leesdoel',donut+`<p>${n} van ${g||'?'} boeken</p><label>Doel <input id="goal" type="number" min="0" value="${g||''}" style="width:90px"></label>`,'r')}
+  h=`<div class="row">${pick}</div><div class="cols"><div>${box('Leesdoel',`<div class="goal">${donut}<div><p>${n} van ${g||'?'} boeken</p><label>Doel <input id="goal" type="number" min="0" value="${g||''}" style="width:80px"></label></div></div>`,'r')}
   ${box('Totalen',`Gelezen in totaal: <b>${read.length}</b><br>Gemiddeld in ${year}: <b>${avg(inY)}</b> ★`)}
-  ${box('Sterren',`<div class="bars">${rc.map(([s,c])=>`<div>${c}<i style="height:${c/mx*90}px"></i><span class="st">${s}★</span></div>`).join('')}</div>`,'r')}
+  ${box('Sterren',`<div class="bars">${rc.map(([s,c])=>`<div>${c}<i style="height:${c/mx*45}px"></i><span class="st">${s}★</span></div>`).join('')}</div>`,'r')}
   ${box('Waarde boekenkast',`<b>${eur(own.reduce((x,b)=>x+b.p,0))}</b> (${own.length} boeken)${dear?`<br>Duurste: ${esc(dear.t)}`:''}`)}</div>
   <div>${box(`Lezen in ${year}`,`<table><tr><th>Maand<th>Aantal<th>Sterren<th style="width:65%">Boeken</tr>${months.filter((x,i)=>i<12||x[1].length).map(([m,l])=>`<tr><td>${m}<td>${l.length}<td>${avg(l)}<td>${thumbs(l)}`).join('')}</table>`)}</div></div>`;
  }else if(tab=='Boekenkast'){
@@ -122,4 +122,14 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .thumbs{display:grid;grid-template-columns:repeat(10,minmax(0,44px));gap:3px}
 .thumbs button{width:100%;height:auto;aspect-ratio:2/3;min-width:0}
 tr[data-id] .thumbs{grid-template-columns:36px}
+</style>`);
+document.head.insertAdjacentHTML('beforeend',`<style>
+.thumbs button{position:relative;background:transparent;border:0}
+.thumbs img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.cov{object-fit:contain}
+.goal{display:flex;gap:12px;align-items:center;justify-content:center;text-align:left}.goal p{margin:0 0 6px}
+.goal .donut{width:80px;height:80px;margin:0;flex:none}.goal .donut b{width:56px;height:56px;font-size:15px}
+.bars{height:80px;gap:8px}
+tr[data-id] td{padding:2px 6px;vertical-align:middle;line-height:1.2}
+tr[data-id] .thumbs{grid-template-columns:24px}tr[data-id] .thumbs button{height:36px;padding:0}
 </style>`);
