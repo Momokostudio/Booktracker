@@ -34,15 +34,15 @@ function render(){
   ${box('Totalen',`Gelezen in totaal: <b>${read.length}</b><br>Gemiddeld in ${year}: <b>${avg(inY)}</b> ★`)}
   ${box('Sterren',`<div class="bars">${rc.map(([s,c])=>`<div>${c}<i style="height:${c/mx*90}px"></i><span class="st">${s}★</span></div>`).join('')}</div>`,'r')}
   ${box('Waarde boekenkast',`<b>${eur(own.reduce((x,b)=>x+b.p,0))}</b> (${own.length} boeken)${dear?`<br>Duurste: ${esc(dear.t)}`:''}`)}</div>
-  <div>${box(`Lezen in ${year}`,`<table><tr><th>Maand<th>Aantal<th>Sterren<th style="width:45%">Boeken</tr>${months.filter((x,i)=>i<12||x[1].length).map(([m,l])=>`<tr><td>${m}<td>${l.length}<td>${avg(l)}<td>${thumbs(l)}`).join('')}</table>`)}</div></div>`;
+  <div>${box(`Lezen in ${year}`,`<table><tr><th>Maand<th>Aantal<th>Sterren<th style="width:65%">Boeken</tr>${months.filter((x,i)=>i<12||x[1].length).map(([m,l])=>`<tr><td>${m}<td>${l.length}<td>${avg(l)}<td>${thumbs(l)}`).join('')}</table>`)}</div></div>`;
  }else if(tab=='Boekenkast'){
   const done=own.filter(b=>b.y).length;
-  h=`<div class="kpis">${box('Boeken in kast',own.length)}${box('Gelezen',done,'r')}${box('Nog te lezen',own.length-done)}${box('Waarde',eur(own.reduce((x,b)=>x+b.p,0)),'r')}</div>${cards([...own].sort((a,b)=>String(a.a).localeCompare(b.a)))}`;
+  h=`<div class="kpis">${box('Boeken in kast',own.length)}${box('Gelezen',done,'r')}${box('Nog te lezen',own.length-done)}${box('Waarde',eur(own.reduce((x,b)=>x+b.p,0)),'r')}</div>${controls()+cards(arrange(own))}`;
  }else if(tab=='Challenge'){
-  h=`<div class="row">${pick}<b>${n} gelezen, ${g?Math.max(0,g-n)+' te gaan':'stel een doel in op het dashboard'}</b></div>${cards([...inY].sort((a,b)=>a.m-b.m))}`;
+  h=`<div class="row">${pick}<b>${n} gelezen, ${g?Math.max(0,g-n)+' te gaan':'stel een doel in op het dashboard'}</b></div>${cards(added(inY).sort((a,b)=>b.m-a.m))}`;
  }else if(tab=='Bibliotheek'){
-  const l=B.filter(b=>(b.t+' '+b.a).toLowerCase().includes(q)).sort((a,b)=>String(a.a).localeCompare(b.a));
-  h=`<div class="row"><input id="q" type="search" placeholder="Zoek titel of auteur" value="${esc(q)}"></div>${box(`${l.length} boeken`,`<table><tr><th>Titel<th>Auteur<th>Gelezen<th>Sterren<th>In kast<th>Betaald</tr>${l.map(b=>`<tr data-id="${b.id}"><td>${esc(b.t)}<td>${esc(b.a)}<td>${b.y||''}<td>${stars(b.s)}<td>${b.k?'✓':''}<td>${b.k?eur(b.p):''}`).join('')}</table>`,'r')}`;
+  const l=arrange(B);
+  h=`${controls()}${box(`${l.length} boeken`,`<table><tr><th>Cover<th>Titel<th>Auteur<th>Gelezen<th>Sterren<th>In kast<th>Betaald</tr>${l.map(b=>`<tr data-id="${b.id}"><td>${thumbs([b])}<td>${esc(b.t)}<td>${esc(b.a)}<td>${b.y||''}<td>${stars(b.s)}<td>${b.k?'✓':''}<td>${b.k?eur(b.p):''}`).join('')}</table>`,'r')}`;
  }else h=box('Back-up',`<p>Je boeken staan alleen op dit apparaat. Bewaar regelmatig een back-up in iCloud.</p><button data-act="backup">Back-up opslaan</button><p><label>Back-up terugzetten <input type="file" id="restore" accept=".json"></label>`)+box('CSV importeren',`<p>Kolommen: <code>titel;auteur;jaar;maand;sterren;prijs;kast</code></p><input type="file" id="csv" accept=".csv">`,'r');
  $('#view').innerHTML=h;
 }
@@ -104,4 +104,22 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .thumbs{display:flex;flex-wrap:wrap;gap:4px}
 .thumbs button{width:64px;height:96px;padding:0;overflow:hidden;flex:none}
 .thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+</style>`);
+let order='new';
+const time=b=>parseInt(b.id.slice(0,-5),36)||0,added=l=>[...l].reverse().sort((a,b)=>time(b)-time(a));
+const az=k=>(a,b)=>String(a[k]).localeCompare(String(b[k]),'nl'),date=b=>b.y?b.y*100+b.m:0;
+const by=(f,dir)=>(a,b)=>(!f(a)-!f(b))||dir*(f(a)-f(b));
+const SORT={new:['Laatst toegevoegd'],aa:['Auteur A–Z',az('a')],az:['Auteur Z–A',(a,b)=>az('a')(b,a)],ta:['Titel A–Z',az('t')],tz:['Titel Z–A',(a,b)=>az('t')(b,a)],
+sh:['Sterren hoog–laag',by(b=>b.s,-1)],sl:['Sterren laag–hoog',by(b=>b.s,1)],dn:['Leesdatum nieuw–oud',by(date,-1)],do:['Leesdatum oud–nieuw',by(date,1)],ph:['Prijs hoog–laag',by(b=>b.p,-1)],pl:['Prijs laag–hoog',by(b=>b.p,1)]};
+function arrange(list){
+ const l=added(list).filter(b=>[b.t,b.a,b.s?nl(b.s)+' sterren':'',b.y?(M[b.m-1]||'')+' '+b.y:'',b.p?nl(b.p.toFixed(2)):''].join(' ').toLowerCase().includes(q));
+ return order=='new'?l:l.sort(SORT[order][1]);
+}
+function controls(){return `<div class="row"><input id="q" type="search" placeholder="Zoek auteur, titel, jaar…" value="${esc(q)}"><select id="sort" aria-label="Sorteren">${Object.entries(SORT).map(([k,v])=>`<option value="${k}" ${k==order?'selected':''}>${v[0]}</option>`).join('')}</select></div>`}
+document.addEventListener('change',e=>{if(e.target.id=='sort'){order=e.target.value;render()}});
+document.head.insertAdjacentHTML('beforeend',`<style>
+.cols{display:block}.cols>div:first-child{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 12px}
+.thumbs{display:grid;grid-template-columns:repeat(10,minmax(0,44px));gap:3px}
+.thumbs button{width:100%;height:auto;aspect-ratio:2/3;min-width:0}
+tr[data-id] .thumbs{grid-template-columns:36px}
 </style>`);
