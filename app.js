@@ -16,7 +16,7 @@ open.onerror=()=>say('De opslag kan niet worden geopend. Gebruik Safari zonder p
 const box=(title,html,c='')=>`<section class="box ${c}"><h2>${title}</h2><div class="in">${html}</div></section>`;
 const cover=b=>b.c?`<img class="cov" alt="" src="${esc(b.c)}">`:`<span class="cov">${esc(b.t)}</span>`;
 const when=b=>b.y?`Gelezen: ${b.m?M[b.m-1]+' ':''}${b.y}`:'Nog te lezen';
-const cards=l=>`<div class="grid">${l.map(b=>`<button class="card" data-id="${b.id}">${cover(b)}<b>${esc(b.t)}</b><small>${esc(b.a)}</small>${stars(b.s)}<small>${when(b)}</small>${tab=='Challenge'?`<small>${FORM[b.v]||'Vorm onbekend'}</small>`:''}</button>`).join('')}</div>`;
+const cards=l=>`<div class="grid">${l.map(b=>`<button class="card" data-id="${b.id}">${tab=='Challenge'?cover(b)+rating(b.s)+`<b>${esc(b.t)}</b>`:`<b>${esc(b.t)}</b>`}<small>${esc(b.a)}</small>${tab=='Challenge'?'':cover(b)+stars(b.s)}<small>${when(b)}</small>${tab=='Challenge'?`<small>${vorm(b.v)}</small>`:''}</button>`).join('')}</div>`;
 const thumbs=l=>`<div class="thumbs">${l.map(b=>`<button data-id="${b.id}" title="${esc(b.t)}" aria-label="${esc(b.t)}">${b.c?`<img alt="" src="${esc(b.c)}">`:esc(b.t.slice(0,1))}</button>`).join('')}</div>`;
 function render(){
  const B=data.books,read=B.filter(b=>b.y),own=B.filter(b=>b.k),inY=read.filter(b=>b.y==year),g=data.goals[year]||0,n=inY.length;
@@ -42,8 +42,7 @@ function render(){
  }else if(tab=='Challenge'){
   h=`<div class="row">${pick}<b>${n} gelezen, ${g?Math.max(0,g-n)+' te gaan':'stel een doel in op het dashboard'}</b></div>${formBox(inY,`Gelezen als in ${year}`)}${cards(added(inY).sort((a,b)=>b.m-a.m))}`;
  }else if(tab=='Bibliotheek'){
-  const l=arrange(B);
-  h=`${formBox(read,'Gelezen als (alle jaren)')}${controls()}${box(`${l.length} boeken`,`<table><tr><th>Cover<th>Titel<th>Auteur<th>Gelezen<th>Als<th>Sterren<th>In kast<th>Betaald</tr>${l.map(b=>`<tr data-id="${b.id}"><td>${thumbs([b])}<td>${esc(b.t)}<td>${esc(b.a)}<td>${b.y||''}<td>${FORM[b.v]||''}<td>${stars(b.s)}<td>${b.k?'✓':''}<td>${b.k?eur(b.p):''}`).join('')}</table>`,'r')}`;
+  h=library(B,read);
  }else h=box('Back-up',`<p>Je boeken staan alleen op dit apparaat. Bewaar regelmatig een back-up in iCloud.</p><button data-act="backup">Back-up opslaan</button><p><label>Back-up terugzetten <input type="file" id="restore" accept=".json"></label>`)+box('CSV importeren',`<p>Kolommen: <code>titel;auteur;jaar;maand;sterren;prijs;kast;vorm</code></p><p>Vorm: fysiek, ereader of audio.</p><input type="file" id="csv" accept=".csv">`,'r');
  $('#view').innerHTML=h;
 }
@@ -90,14 +89,14 @@ async function backup(){
  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();
 }
 document.onclick=e=>{const el=e.target.closest('[data-tab],[data-id],[data-act]');if(!el||!db)return;const d=el.dataset;
- if(d.tab){tab=d.tab;q='';say('');render()}else if(d.act=='backup')backup();else if(d.act=='close')$('#dlg').close();else edit(d.id)};
+ if(d.tab){tab=d.tab;q='';page=0;say('');render()}else if(d.act=='backup')backup();else if(d.act=='close')$('#dlg').close();else edit(d.id)};
 document.onchange=async e=>{const t=e.target;
  if(t.id=='yr'){year=+t.value;render()}
  if(t.id=='goal'){data.goals[year]=+t.value;render();save()}
  if(t.id=='csv'&&t.files[0])importCsv(t.files[0]);
  if(t.id=='restore'&&t.files[0])try{const d=JSON.parse(await t.files[0].text());if(!Array.isArray(d.books))throw 0;
-  const have=new Set(data.books.map(b=>b.id));data.books.push(...d.books.filter(b=>!have.has(b.id)));data.goals={...data.goals,...d.goals};await save();say('Back-up teruggezet.')}catch{say('Dit is geen geldige back-up.')}};
-document.oninput=e=>{if(e.target.id=='q'){q=e.target.value.toLowerCase();render();const i=$('#q');i.focus();i.setSelectionRange(q.length,q.length)}};
+  const have=new Set(data.books.map(b=>b.id));data.books.push(...d.books.filter(b=>!have.has(b.id)));data.goals={...data.goals,...d.goals};data.order=d.order||data.order;await save();say('Back-up teruggezet.')}catch{say('Dit is geen geldige back-up.')}};
+document.oninput=e=>{if(e.target.id=='q'){q=e.target.value.toLowerCase();page=0;render();const i=$('#q');i.focus();i.setSelectionRange(q.length,q.length)}};
 navigator.serviceWorker?.register('sw.js');
 document.head.insertAdjacentHTML('beforeend',`<style>
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0 0}
@@ -113,12 +112,13 @@ const az=k=>(a,b)=>String(a[k]).localeCompare(String(b[k]),'nl'),date=b=>b.y?b.y
 const by=(f,dir)=>(a,b)=>(!f(a)-!f(b))||dir*(f(a)-f(b));
 const SORT={new:['Laatst toegevoegd'],aa:['Auteur A–Z',az('a')],az:['Auteur Z–A',(a,b)=>az('a')(b,a)],ta:['Titel A–Z',az('t')],tz:['Titel Z–A',(a,b)=>az('t')(b,a)],
 sh:['Sterren hoog–laag',by(b=>b.s,-1)],sl:['Sterren laag–hoog',by(b=>b.s,1)],dn:['Leesdatum nieuw–oud',by(date,-1)],do:['Leesdatum oud–nieuw',by(date,1)],ph:['Prijs hoog–laag',by(b=>b.p,-1)],pl:['Prijs laag–hoog',by(b=>b.p,1)]};
-function arrange(list){
+function arrange(list,o=order){
  const l=added(list).filter(b=>[b.t,b.a,b.s?nl(b.s)+' sterren':'',b.y?(M[b.m-1]||'')+' '+b.y:'',b.p?nl(b.p.toFixed(2)):''].join(' ').toLowerCase().includes(q));
- return order=='new'?l:l.sort(SORT[order][1]);
+ if(o=='mine'){const p=data.order||[];return l.sort((a,b)=>p.indexOf(a.id)-p.indexOf(b.id))}
+ return o=='new'?l:l.sort(SORT[o][1]);
 }
-function controls(){return `<div class="row"><input id="q" type="search" placeholder="Zoek auteur, titel, jaar…" value="${esc(q)}"><select id="sort" aria-label="Sorteren">${Object.entries(SORT).map(([k,v])=>`<option value="${k}" ${k==order?'selected':''}>${v[0]}</option>`).join('')}</select></div>`}
-document.addEventListener('change',e=>{if(e.target.id=='sort'){order=e.target.value;render()}});
+function controls(o=order,all=SORT){return `<div class="row"><input id="q" type="search" placeholder="Zoek auteur, titel, jaar…" value="${esc(q)}"><select id="sort" aria-label="Sorteren">${Object.entries(all).map(([k,v])=>`<option value="${k}" ${k==o?'selected':''}>${v[0]}</option>`).join('')}</select></div>`}
+document.addEventListener('change',e=>{if(e.target.id=='sort'){if(tab=='Bibliotheek')libOrder=e.target.value;else order=e.target.value;page=0;render()}});
 document.head.insertAdjacentHTML('beforeend',`<style>
 .cols{display:block}.cols>div:first-child{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 12px}
 .thumbs{display:grid;grid-template-columns:repeat(10,minmax(0,44px));gap:3px}
@@ -138,7 +138,7 @@ tr[data-id] .thumbs{grid-template-columns:24px}tr[data-id] .thumbs button{height
 const FORM={fysiek:'Fysiek',ereader:'E-reader',audio:'Audioboek'};
 function form(t){t=t.toLowerCase();return /audio|luister/.test(t)?'audio':/e-?reader|e-?book/.test(t)?'ereader':/fysiek|papier|paperback|hardcover/.test(t)?'fysiek':''}
 function formBox(l,title){
- const items=Object.entries(FORM).map(([k,v])=>[v,l.filter(b=>b.v==k).length]),none=l.filter(b=>!FORM[b.v]).length;
+ const items=Object.entries(FORM).map(([k])=>[vorm(k),l.filter(b=>b.v==k).length]),none=l.filter(b=>!FORM[b.v]).length;
  if(none)items.push(['Onbekend',none]);
  return box(title,`<div style="display:flex;justify-content:space-around;gap:6px">${items.map(([v,c])=>`<div><b style="font-size:22px">${c}</b><br>${v}</div>`).join('')}</div>`,'r');
 }
@@ -151,4 +151,41 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .cols>div:first-child>.box:nth-child(5){grid-column:span 3;order:5}
 .cols .goal{flex-wrap:wrap}
 @media(max-width:560px){.cols>div:first-child>.box:nth-child(n){grid-column:1/-1}}
+</style>`);
+let libOrder='mine',page=0,drag=null;
+const svg=p=>`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" style="vertical-align:-4px;margin-right:4px" aria-hidden="true">${p}</svg>`;
+const ICON={fysiek:svg('<path d="M5 4h14v16H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12"/>'),ereader:svg('<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 7h8M8 11h8M8 15h5M11 19h2"/>'),audio:svg('<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><path d="M4 14h4v6H4zM16 14h4v6h-4z"/>')};
+const vorm=k=>FORM[k]?ICON[k]+FORM[k]:'Vorm onbekend';
+const rating=s=>`<span class="five" role="img" aria-label="${s?nl(s)+' van 5 sterren':'geen sterren'}">★★★★★<i style="width:${(s||0)*20}%">★★★★★</i></span>`;
+function library(B,read){
+ const l=arrange(B,libOrder),pages=Math.max(1,Math.ceil(l.length/100));page=Math.min(page,pages-1);
+ const mine=libOrder=='mine',miss=B.filter(b=>!b.p).length;
+ const nav=pages>1?`<div class="row">${Array.from({length:pages},(_,i)=>`<button data-page="${i}" class="${i==page?'on':''}">${i+1}</button>`).join('')}</div>`:'';
+ return `${formBox(read,'Gelezen als (alle jaren)')}${controls(libOrder,{mine:['Eigen volgorde'],...SORT})}<p style="text-align:center">${l.length} boeken, ${miss} zonder prijs${mine?'. Sleep aan ⠿ om te verplaatsen.':''}</p>${nav}<div class="grid">${l.slice(page*100,page*100+100).map(b=>`<button class="card lib" data-id="${b.id}">${mine?'<span class="grip">⠿</span>':''}${cover(b)}<b>${esc(b.t)}</b><small>${esc(b.a)}</small>${stars(b.s)}<small>${when(b)}</small><small>${vorm(b.v)}</small><span class="price ${b.p?'':'none'}">${b.p?eur(b.p):'Prijs ontbreekt'}</span></button>`).join('')}</div>${nav}`;
+}
+function move(id,target,first){
+ const k=q;q='';const all=arrange(data.books,'mine').map(b=>b.id);q=k;
+ const from=all.indexOf(id),to=all.indexOf(target);if(from<0||to<0||(from==to))return;
+ all.splice(from,1);all.splice(first&&from<to?to-1:to,0,id);data.order=all;render();save();
+}
+document.addEventListener('click',e=>{
+ if(e.target.closest('.grip')){e.preventDefault();e.stopPropagation();return}
+ const p=e.target.closest('[data-page]');if(p){page=+p.dataset.page;render();scrollTo(0,0)}
+},true);
+document.addEventListener('pointerdown',e=>{const g=e.target.closest('.grip');if(!g)return;e.preventDefault();drag=g.closest('[data-id]');drag.style.opacity=.4;g.setPointerCapture(e.pointerId)});
+document.addEventListener('pointermove',e=>{if(!drag)return;if(e.clientY<90)scrollBy(0,-18);else if(e.clientY>innerHeight-90)scrollBy(0,18)});
+function drop(e){
+ if(!drag)return;const id=drag.dataset.id;drag.style.opacity='';drag=null;if(e.type=='pointercancel')return;
+ const el=document.elementFromPoint(e.clientX,e.clientY),card=el?.closest('.lib'),p=el?.closest('[data-page]');
+ if(card)move(id,card.dataset.id);
+ else if(p){const t=arrange(data.books,libOrder)[p.dataset.page*100];if(t)move(id,t.id,true)}
+}
+document.addEventListener('pointerup',drop);document.addEventListener('pointercancel',drop);
+document.head.insertAdjacentHTML('beforeend',`<style>
+.five{position:relative;display:inline-block;white-space:nowrap;color:#bbb;font-size:20px;line-height:1.2}
+.five i{position:absolute;left:0;top:0;overflow:hidden;color:#c99a1c;font-style:normal}
+.lib{position:relative;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.lib img{pointer-events:none}
+.grip{position:absolute;top:2px;right:2px;width:40px;height:40px;display:grid;place-items:center;background:#fff;border-radius:4px;font-size:20px;touch-action:none;cursor:grab}
+.price{margin-top:auto;width:100%;border-radius:4px;padding:4px;font-weight:700;background:#3f6b52;color:#fff}
+.price.none{background:#fff0c2;color:#8a4b00;border:1px dashed #c47a00}
 </style>`);
