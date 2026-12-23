@@ -16,7 +16,8 @@ open.onerror=()=>say('De opslag kan niet worden geopend. Gebruik Safari zonder p
 const box=(title,html,c='')=>`<section class="box ${c}"><h2>${title}</h2><div class="in">${html}</div></section>`;
 const cover=b=>b.c?`<img class="cov" alt="" src="${esc(b.c)}">`:`<span class="cov">${esc(b.t)}</span>`;
 const when=b=>b.y?`Gelezen: ${b.m?M[b.m-1]+' ':''}${b.y}`:'Nog te lezen';
-const cards=l=>`<div class="grid">${l.map(b=>`<button class="card" data-id="${b.id}">${tab=='Challenge'?cover(b)+rating(b.s)+`<b>${esc(b.t)}</b>`:`<b>${esc(b.t)}</b>`}<small>${esc(b.a)}</small>${tab=='Challenge'?'':cover(b)+stars(b.s)}<small>${when(b)}</small>${tab=='Challenge'?`<small>${vorm(b.v)}</small>`:''}</button>`).join('')}</div>`;
+const price=b=>`<span class="price ${b.p?'':'none'}">${b.p?eur(b.p):'Prijs ontbreekt'}</span>`;
+const cards=l=>{const kast=tab=='Boekenkast';return `<div class="grid">${l.map(b=>`<button class="card${kast?' lib':''}" data-id="${b.id}">${kast&&order=='mine'?'<span class="grip">⠿</span>':''}${cover(b)}${rating(b.s)}<b>${esc(b.t)}</b><small>${esc(b.a)}</small><small>${when(b)}</small><small>${vorm(b.v)}</small>${kast?price(b):''}</button>`).join('')}</div>`};
 const thumbs=l=>`<div class="thumbs">${l.map(b=>`<button data-id="${b.id}" title="${esc(b.t)}" aria-label="${esc(b.t)}">${b.c?`<img alt="" src="${esc(b.c)}">`:esc(b.t.slice(0,1))}</button>`).join('')}</div>`;
 function render(){
  const B=data.books,read=B.filter(b=>b.y),own=B.filter(b=>b.k),inY=read.filter(b=>b.y==year),g=data.goals[year]||0,n=inY.length;
@@ -38,7 +39,7 @@ function render(){
   <div>${box(`Lezen in ${year}`,`<table><tr><th>Maand<th>Aantal<th>Sterren<th style="width:65%">Boeken</tr>${months.filter((x,i)=>i<12||x[1].length).map(([m,l])=>`<tr><td>${m}<td>${l.length}<td>${avg(l)}<td>${thumbs(l)}`).join('')}</table>`)}</div></div>`;
  }else if(tab=='Boekenkast'){
   const done=own.filter(b=>b.y).length;
-  h=`<div class="kpis">${box('Boeken in kast',own.length)}${box('Gelezen',done,'r')}${box('Nog te lezen',own.length-done)}${box('Waarde',eur(own.reduce((x,b)=>x+b.p,0)),'r')}</div>${controls()+cards(arrange(own))}`;
+  h=`<div class="kpis">${box('Boeken in kast',own.length)}${box('Gelezen',done,'r')}${box('Nog te lezen',own.length-done)}${box('Waarde',eur(own.reduce((x,b)=>x+b.p,0)),'r')}</div>${controls(order,{mine:['Eigen volgorde'],...SORT})+(order=='mine'?'<p style="text-align:center">Sleep aan ⠿ om te verplaatsen.</p>':'')+cards(arrange(own))}`;
  }else if(tab=='Challenge'){
   h=`<div class="row">${pick}<b>${n} gelezen, ${g?Math.max(0,g-n)+' te gaan':'stel een doel in op het dashboard'}</b></div>${formBox(inY,`Gelezen als in ${year}`)}${cards(added(inY).sort((a,b)=>b.m-a.m))}`;
  }else if(tab=='Bibliotheek'){
@@ -95,7 +96,7 @@ document.onchange=async e=>{const t=e.target;
  if(t.id=='goal'){data.goals[year]=+t.value;render();save()}
  if(t.id=='csv'&&t.files[0])importCsv(t.files[0]);
  if(t.id=='restore'&&t.files[0])try{const d=JSON.parse(await t.files[0].text());if(!Array.isArray(d.books))throw 0;
-  const have=new Set(data.books.map(b=>b.id));data.books.push(...d.books.filter(b=>!have.has(b.id)));data.goals={...data.goals,...d.goals};data.order=d.order||data.order;await save();say('Back-up teruggezet.')}catch{say('Dit is geen geldige back-up.')}};
+  const have=new Set(data.books.map(b=>b.id));data.books.push(...d.books.filter(b=>!have.has(b.id)));data.goals={...data.goals,...d.goals};data.order=d.order||data.order;data.shelfOrder=d.shelfOrder||data.shelfOrder;await save();say('Back-up teruggezet.')}catch{say('Dit is geen geldige back-up.')}};
 document.oninput=e=>{if(e.target.id=='q'){q=e.target.value.toLowerCase();page=0;render();const i=$('#q');i.focus();i.setSelectionRange(q.length,q.length)}};
 navigator.serviceWorker?.register('sw.js');
 document.head.insertAdjacentHTML('beforeend',`<style>
@@ -106,7 +107,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .thumbs button{width:64px;height:96px;padding:0;overflow:hidden;flex:none}
 .thumbs img{width:100%;height:100%;object-fit:cover;display:block}
 </style>`);
-let order='new';
+let order='mine';
 const time=b=>parseInt(b.id.slice(0,-5),36)||0,added=l=>[...l].reverse().sort((a,b)=>time(b)-time(a));
 const az=k=>(a,b)=>String(a[k]).localeCompare(String(b[k]),'nl'),date=b=>b.y?b.y*100+b.m:0;
 const by=(f,dir)=>(a,b)=>(!f(a)-!f(b))||dir*(f(a)-f(b));
@@ -114,7 +115,7 @@ const SORT={new:['Laatst toegevoegd'],aa:['Auteur A–Z',az('a')],az:['Auteur Z�
 sh:['Sterren hoog–laag',by(b=>b.s,-1)],sl:['Sterren laag–hoog',by(b=>b.s,1)],dn:['Leesdatum nieuw–oud',by(date,-1)],do:['Leesdatum oud–nieuw',by(date,1)],ph:['Prijs hoog–laag',by(b=>b.p,-1)],pl:['Prijs laag–hoog',by(b=>b.p,1)]};
 function arrange(list,o=order){
  const l=added(list).filter(b=>[b.t,b.a,b.s?nl(b.s)+' sterren':'',b.y?(M[b.m-1]||'')+' '+b.y:'',b.p?nl(b.p.toFixed(2)):''].join(' ').toLowerCase().includes(q));
- if(o=='mine'){const p=data.order||[];return l.sort((a,b)=>p.indexOf(a.id)-p.indexOf(b.id))}
+ if(o=='mine'){const p=data[orderKey()]||[];return l.sort((a,b)=>p.indexOf(a.id)-p.indexOf(b.id))}
  return o=='new'?l:l.sort(SORT[o][1]);
 }
 function controls(o=order,all=SORT){return `<div class="row"><input id="q" type="search" placeholder="Zoek auteur, titel, jaar…" value="${esc(q)}"><select id="sort" aria-label="Sorteren">${Object.entries(all).map(([k,v])=>`<option value="${k}" ${k==o?'selected':''}>${v[0]}</option>`).join('')}</select></div>`}
@@ -161,12 +162,12 @@ function library(B,read){
  const l=arrange(B,libOrder),pages=Math.max(1,Math.ceil(l.length/100));page=Math.min(page,pages-1);
  const mine=libOrder=='mine',miss=B.filter(b=>!b.p).length;
  const nav=pages>1?`<div class="row">${Array.from({length:pages},(_,i)=>`<button data-page="${i}" class="${i==page?'on':''}">${i+1}</button>`).join('')}</div>`:'';
- return `${formBox(read,'Gelezen als (alle jaren)')}${controls(libOrder,{mine:['Eigen volgorde'],...SORT})}<p style="text-align:center">${l.length} boeken, ${miss} zonder prijs${mine?'. Sleep aan ⠿ om te verplaatsen.':''}</p>${nav}<div class="grid">${l.slice(page*100,page*100+100).map(b=>`<button class="card lib" data-id="${b.id}">${mine?'<span class="grip">⠿</span>':''}${cover(b)}<b>${esc(b.t)}</b><small>${esc(b.a)}</small>${stars(b.s)}<small>${when(b)}</small><small>${vorm(b.v)}</small><span class="price ${b.p?'':'none'}">${b.p?eur(b.p):'Prijs ontbreekt'}</span></button>`).join('')}</div>${nav}`;
+ return `${formBox(read,'Gelezen als (alle jaren)')}${controls(libOrder,{mine:['Eigen volgorde'],...SORT})}<p style="text-align:center">${l.length} boeken, ${miss} zonder prijs${mine?'. Sleep aan ⠿ om te verplaatsen.':''}</p>${nav}${box(`${l.length} boeken`,`<table><tr><th><th>Cover<th>Titel<th>Auteur<th>Gelezen<th>Als<th>Sterren<th>In kast<th>Betaald</tr>${l.slice(page*100,page*100+100).map(b=>`<tr class="lib" data-id="${b.id}"><td>${mine?'<span class="grip row-grip">⠿</span>':''}<td>${thumbs([b])}<td>${esc(b.t)}<td>${esc(b.a)}<td>${b.y?(b.m?M[b.m-1]+' ':'')+b.y:''}<td>${FORM[b.v]?vorm(b.v):''}<td>${stars(b.s)}<td>${b.k?'✓':''}<td>${price(b)}`).join('')}</table>`,'r')}${nav}`;
 }
 function move(id,target,first){
  const k=q;q='';const all=arrange(data.books,'mine').map(b=>b.id);q=k;
  const from=all.indexOf(id),to=all.indexOf(target);if(from<0||to<0||(from==to))return;
- all.splice(from,1);all.splice(first&&from<to?to-1:to,0,id);data.order=all;render();save();
+ all.splice(from,1);all.splice(first&&from<to?to-1:to,0,id);data[orderKey()]=all;render();save();
 }
 document.addEventListener('click',e=>{
  if(e.target.closest('.grip')){e.preventDefault();e.stopPropagation();return}
@@ -188,4 +189,9 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .grip{position:absolute;top:2px;right:2px;width:40px;height:40px;display:grid;place-items:center;background:#fff;border-radius:4px;font-size:20px;touch-action:none;cursor:grab}
 .price{margin-top:auto;width:100%;border-radius:4px;padding:4px;font-weight:700;background:#3f6b52;color:#fff}
 .price.none{background:#fff0c2;color:#8a4b00;border:1px dashed #c47a00}
+</style>`);
+function orderKey(){return tab=='Boekenkast'?'shelfOrder':'order'}
+document.head.insertAdjacentHTML('beforeend',`<style>
+.row-grip{position:static;width:34px;height:36px}
+td .price{display:inline-block;width:auto;padding:2px 6px;white-space:nowrap}
 </style>`);
